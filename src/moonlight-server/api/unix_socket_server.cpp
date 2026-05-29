@@ -28,6 +28,21 @@ UnixSocketServer::UnixSocketServer(boost::asio::io_context &io_context,
                     .handler = [this](auto req, auto socket) { endpoint_Events(req, socket); }});
 
   /**
+   * Config API
+   */
+
+  state_->http.add(
+      HTTPMethod::GET,
+      "/api/v1/config",
+      {
+          .summary = "Get the global server config",
+          .description = "This endpoint returns read-only global server configuration: hostname, uuid, the "
+                         "advertised HEVC/AV1 support flags, and the render/GStreamer top level defaults.",
+          .response_description = {{200, {.json_schema = rfl::json::to_schema<ServerConfigResponse>()}}},
+          .handler = [this](auto req, auto socket) { endpoint_GetServerConfig(req, socket); },
+      });
+
+  /**
    * Pairing API
    */
 

@@ -1,6 +1,7 @@
 #include <api/api.hpp>
 #include <control/input_handler.hpp>
 #include <core/docker.hpp>
+#include <rfl/toml.hpp>
 #include <rtp/udp-ping.hpp>
 #include <state/config.hpp>
 #include <state/sessions.hpp>
@@ -15,6 +16,34 @@ void UnixSocketServer::endpoint_Events(const HTTPRequest &req, std::shared_ptr<U
             200,
             {{"Content-Type: text/event-stream"}, {"Connection: keep-alive"}, {"Cache-Control: no-cache"}},
             ""); // Inform clients this is going to be SS
+}
+
+void UnixSocketServer::endpoint_GetServerConfig(const HTTPRequest &req, std::shared_ptr<UnixSocket> socket) {
+  const auto &cfg = state_->app_state->config;
+  auto res = ServerConfigResponse{.success = true,
+                                  .hostname = cfg->hostname,
+                                  .uuid = cfg->uuid,
+                                  .support_hevc = cfg->support_hevc,
+                                  .support_av1 = cfg->support_av1};
+
+  // The render / GStreamer settings are not held in the in-memory Config, they only live in the
+  // serialised (on-disk) config. Read them back read-only; if the file can't be parsed we still
+  // return the in-memory identity and codec flags.
+  auto serialised = rfl::toml::load<config::WolfConfig, rfl::DefaultIfMissing>(cfg->config_source);
+  if (serialised) {
+    const auto &gst = serialised.value().gstreamer;
+    res.gstreamer = GstreamerConfigInfo{.video_default_source = gst.video.default_source,
+                                        .video_default_sink = gst.video.default_sink,
+                                        .audio_default_source = gst.audio.default_source,
+                                        .audio_default_sink = gst.audio.default_sink,
+                                        .audio_default_opus_encoder = gst.audio.default_opus_encoder};
+  } else {
+    logs::log(logs::warning,
+              "[API] Unable to read serialised config for GStreamer settings: {}",
+              serialised.error().what());
+  }
+
+  send_http(socket, 200, rfl::json::write(res));
 }
 
 void UnixSocketServer::endpoint_PendingPairRequest(const HTTPRequest &req, std::shared_ptr<UnixSocket> socket) {
