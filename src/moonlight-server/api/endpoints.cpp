@@ -180,6 +180,43 @@ void UnixSocketServer::endpoint_AddProfile(const HTTPRequest &req, std::shared_p
   }
 }
 
+void UnixSocketServer::endpoint_UpdateProfile(const HTTPRequest &req, std::shared_ptr<UnixSocket> socket) {
+  auto profile_req = rfl::json::read<rfl::Reflector<events::Profile>::ReflType>(req.body);
+  if (profile_req) {
+    auto p = profile_req.value();
+
+    auto profiles = state_->app_state->config->profiles->load().get();
+    auto exists = std::find_if(profiles.begin(), profiles.end(), [&p](const immer::box<events::Profile> &profile) {
+      return profile->id == p.id;
+    }) != profiles.end();
+    if (!exists) {
+      logs::log(logs::warning, "[API] Profile not found: {}", p.id);
+      auto res = GenericErrorResponse{.error = "Profile not found"};
+      send_http(socket, 404, rfl::json::write(res));
+      return;
+    }
+
+    // Replace the matching profile in place, preserving the ordering of the list
+    state::update_profiles(
+        state_->app_state->config,
+        profiles | //
+            ranges::views::transform(
+                [&p, this](const immer::box<events::Profile> &profile) -> immer::box<events::Profile> {
+                  if (profile->id == p.id) {
+                    return immer::box<events::Profile>(
+                        rfl::Reflector<events::Profile>::to(p, this->state_->app_state->event_bus));
+                  }
+                  return profile;
+                }) | //
+            ranges::to<state::ProfilesList>());
+    send_http(socket, 200, rfl::json::write(GenericSuccessResponse{.success = true}));
+  } else {
+    logs::log(logs::warning, "[API] Invalid event: {} - {}", req.body, profile_req.error().what());
+    auto res = GenericErrorResponse{.error = profile_req.error().what()};
+    send_http(socket, 500, rfl::json::write(res));
+  }
+}
+
 void UnixSocketServer::endpoint_RemoveProfile(const HTTPRequest &req, std::shared_ptr<UnixSocket> socket) {
   auto profile_req = rfl::json::read<ProfileRemoveRequest>(req.body);
   if (profile_req) {

@@ -203,6 +203,7 @@ private:
 
   void endpoint_Profiles(const HTTPRequest &req, std::shared_ptr<UnixSocket> socket);
   void endpoint_AddProfile(const HTTPRequest &req, std::shared_ptr<UnixSocket> socket);
+  void endpoint_UpdateProfile(const HTTPRequest &req, std::shared_ptr<UnixSocket> socket);
   void endpoint_RemoveProfile(const HTTPRequest &req, std::shared_ptr<UnixSocket> socket);
 
   void endpoint_StreamSessions(const HTTPRequest &req, std::shared_ptr<UnixSocket> socket);

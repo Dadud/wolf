@@ -146,6 +146,21 @@ UnixSocketServer::UnixSocketServer(boost::asio::io_context &io_context,
 
   state_->http.add(
       HTTPMethod::POST,
+      "/api/v1/profiles/update",
+      {
+          .summary = "Update an existing profile",
+          .description = "This endpoint updates an existing profile in place (matched by its id), preserving the "
+                         "ordering of the profiles list.",
+          .request_description =
+              APIDescription{.json_schema = rfl::json::to_schema<rfl::Reflector<events::Profile>::ReflType>()},
+          .response_description = {{200, {.json_schema = rfl::json::to_schema<GenericSuccessResponse>()}},
+                                   {404, {.json_schema = rfl::json::to_schema<GenericErrorResponse>()}},
+                                   {500, {.json_schema = rfl::json::to_schema<GenericErrorResponse>()}}},
+          .handler = [this](auto req, auto socket) { endpoint_UpdateProfile(req, socket); },
+      });
+
+  state_->http.add(
+      HTTPMethod::POST,
       "/api/v1/profiles/remove",
       {
           .summary = "Remove a profile",
