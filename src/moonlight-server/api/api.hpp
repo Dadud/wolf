@@ -68,6 +68,25 @@ struct UpdateClientSettingsRequest {
       settings;
 };
 
+struct GstreamerConfigInfo {
+  rfl::Description<"The default GStreamer source element used for video", std::string> video_default_source;
+  rfl::Description<"The default GStreamer sink element used for video", std::string> video_default_sink;
+  rfl::Description<"The default GStreamer source element used for audio", std::string> audio_default_source;
+  rfl::Description<"The default GStreamer sink element used for audio", std::string> audio_default_sink;
+  rfl::Description<"The default Opus encoder GStreamer element", std::string> audio_default_opus_encoder;
+};
+
+struct ServerConfigResponse {
+  bool success = true;
+  rfl::Description<"The server hostname advertised to Moonlight clients", std::string> hostname;
+  rfl::Description<"The unique identifier of this Wolf host", std::string> uuid;
+  rfl::Description<"Whether the server advertises HEVC (H.265) support", bool> support_hevc;
+  rfl::Description<"Whether the server advertises AV1 support", bool> support_av1;
+  rfl::Description<"Render / GStreamer top level defaults, read from the serialised config (if available)",
+                   std::optional<GstreamerConfigInfo>>
+      gstreamer;
+};
+
 struct AppListResponse {
   bool success = true;
   std::vector<rfl::Reflector<events::App>::ReflType> apps;
@@ -191,6 +210,8 @@ public:
 
 private:
   void endpoint_Events(const HTTPRequest &req, std::shared_ptr<UnixSocket> socket);
+
+  void endpoint_GetServerConfig(const HTTPRequest &req, std::shared_ptr<UnixSocket> socket);
 
   void endpoint_PendingPairRequest(const HTTPRequest &req, std::shared_ptr<UnixSocket> socket);
   void endpoint_Pair(const HTTPRequest &req, std::shared_ptr<UnixSocket> socket);
