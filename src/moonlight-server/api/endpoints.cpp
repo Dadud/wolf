@@ -209,6 +209,29 @@ void UnixSocketServer::endpoint_StreamSessions(const HTTPRequest &req, std::shar
   send_http(socket, 200, rfl::json::write(res));
 }
 
+void UnixSocketServer::endpoint_StreamSessionsMetadata(const HTTPRequest &req, std::shared_ptr<UnixSocket> socket) {
+  auto res = StreamSessionMetadataResponse{.success = true};
+  auto sessions = state_->app_state->running_sessions->load();
+  for (const auto &session : sessions.get()) {
+    auto meta = StreamSessionMetadata{.session_id = std::to_string(session.session_id),
+                                      .client_ip = session.ip,
+                                      .video_width = session.display_mode.width,
+                                      .video_height = session.display_mode.height,
+                                      .video_refresh_rate = session.display_mode.refreshRate,
+                                      .audio_channel_count = session.audio_channel_count,
+                                      // A Wayland display is only allocated while actively streaming
+                                      .streaming = static_cast<bool>(session.wayland_display->load())};
+    if (session.app) {
+      meta.app_id = session.app->base.id;
+      meta.app_title = session.app->base.title;
+      meta.app_icon_png_path = session.app->base.icon_png_path;
+      meta.app_support_hdr = session.app->base.support_hdr;
+    }
+    res.sessions.push_back(meta);
+  }
+  send_http(socket, 200, rfl::json::write(res));
+}
+
 void UnixSocketServer::endpoint_StreamSessionAdd(const HTTPRequest &req, std::shared_ptr<UnixSocket> socket) {
   auto session = rfl::json::read<rfl::Reflector<events::StreamSession>::ReflType>(req.body);
   if (session) {
