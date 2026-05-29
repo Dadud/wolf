@@ -1,0 +1,81 @@
+= Management socket
+
+Wolf exposes its REST management API (see xref:dev:api.adoc[]) exclusively over a UNIX domain socket.
+This page documents where that socket lives, how to change its location with the `WOLF_SOCKET_PATH` environment
+variable, and the conventions used by different deployments so that companion tools can connect to the same socket.
+
+== Socket path resolution
+
+On startup Wolf decides the socket path with the following logic:
+
+. If the `WOLF_SOCKET_PATH` environment variable is set, that exact path is used.
+. Otherwise Wolf falls back to `$XDG_RUNTIME_DIR/wolf.sock`.
+
+In other words, the default is derived from `XDG_RUNTIME_DIR` and the file name is always `wolf.sock` unless you
+override the full path with `WOLF_SOCKET_PATH`.
+
+[TIP]
+====
+The socket is recreated on every start: Wolf unlinks any stale file at the resolved path before binding, so a
+leftover socket from a previous run does not block startup.
+====
+
+== Common path conventions
+
+[cols="1,2,3", options="header"]
+|===
+| Context | Socket path | Notes
+
+| Default
+| `$XDG_RUNTIME_DIR/wolf.sock`
+| Used when `WOLF_SOCKET_PATH` is not set. The exact location depends on the value of `XDG_RUNTIME_DIR` inside the
+  container (often `/tmp/.X11-unix/..` style runtime dirs or `/run/user/<uid>`).
+
+| Upstream convention
+| `/var/run/wolf/wolf.sock`
+| The path used throughout the Wolf documentation and examples. Set `WOLF_SOCKET_PATH=/var/run/wolf/wolf.sock` and
+  bind-mount `/var/run/wolf` so the socket is reachable from the host, ex: `-v /var/run/wolf:/var/run/wolf`.
+
+| Unraid plugin
+| `/tmp/sockets/wolf.sock`
+| The Games on Whales Unraid plugin sets `WOLF_SOCKET_PATH=/tmp/sockets/wolf.sock` and mounts a shared
+  `wolf-socket` volume at `/tmp/sockets` so that companion containers can reach the same socket.
+|===
+
+== Setting WOLF_SOCKET_PATH
+
+`WOLF_SOCKET_PATH` controls the full path (directory + file name) of the socket. A typical Docker invocation that
+exposes the socket on the host looks like:
+
+[source,bash]
+....
+docker run \
+  -e WOLF_SOCKET_PATH=/var/run/wolf/wolf.sock \
+  -v /var/run/wolf:/var/run/wolf \
+  ... \
+  ghcr.io/games-on-whales/wolf:stable
+....
+
+The directory that contains the socket must exist (or be created by the mount) and be writable by the user Wolf
+runs as.
+
+== Sharing the socket with companion tools
+
+Any tool that talks to the management API — for example a web UI such as `wolf-den` — must connect to the *same*
+socket that Wolf created. There are two things to keep consistent:
+
+. *Path*: the companion tool must point at the same path Wolf used (the value of `WOLF_SOCKET_PATH`, or the default
+  `$XDG_RUNTIME_DIR/wolf.sock`).
+. *Mount*: when Wolf and the companion tool run in separate containers, the socket file (or the directory that
+  contains it) must be shared between them via a bind mount or a named volume.
+
+For example, the Unraid plugin gives both Wolf and its companion container access to a shared `wolf-socket` volume
+mounted at `/tmp/sockets`, and sets `WOLF_SOCKET_PATH=/tmp/sockets/wolf.sock` so both sides agree on the location.
+A companion tool would then connect to `/tmp/sockets/wolf.sock`.
+
+[WARNING]
+====
+Anyone who can reach the socket can pair clients, launch apps, and run arbitrary commands. Treat the socket (and any
+volume that exposes it) as a privileged, trusted boundary. See the warning about exposing the API in
+xref:dev:api.adoc[].
+====
