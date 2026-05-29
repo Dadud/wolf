@@ -96,6 +96,33 @@ struct StreamSessionListResponse {
   std::vector<rfl::Reflector<events::StreamSession>::ReflType> sessions;
 };
 
+struct StreamSessionMetadata {
+  std::string session_id;
+  std::string client_ip;
+
+  int video_width = 0;
+  int video_height = 0;
+  int video_refresh_rate = 0;
+
+  int audio_channel_count = 0;
+
+  std::optional<std::string> app_id;
+  std::optional<std::string> app_title;
+  std::optional<std::string> app_icon_png_path;
+  bool app_support_hdr = false;
+
+  /**
+   * True when a Wayland display is currently active for this session, i.e. the client is actively
+   * streaming as opposed to the session merely being created or paused.
+   */
+  bool streaming = false;
+};
+
+struct StreamSessionMetadataResponse {
+  bool success = true;
+  std::vector<StreamSessionMetadata> sessions;
+};
+
 struct StreamSessionStartRequest {
   std::string session_id;
 
@@ -206,6 +233,7 @@ private:
   void endpoint_RemoveProfile(const HTTPRequest &req, std::shared_ptr<UnixSocket> socket);
 
   void endpoint_StreamSessions(const HTTPRequest &req, std::shared_ptr<UnixSocket> socket);
+  void endpoint_StreamSessionsMetadata(const HTTPRequest &req, std::shared_ptr<UnixSocket> socket);
   void endpoint_StreamSessionAdd(const HTTPRequest &req, std::shared_ptr<UnixSocket> socket);
   void endpoint_StreamSessionStart(const HTTPRequest &req, std::shared_ptr<UnixSocket> socket);
   void endpoint_StreamSessionPause(const HTTPRequest &req, std::shared_ptr<UnixSocket> socket);

@@ -170,6 +170,19 @@ UnixSocketServer::UnixSocketServer(boost::asio::io_context &io_context,
       });
 
   state_->http.add(
+      HTTPMethod::GET,
+      "/api/v1/sessions/metadata",
+      {
+          .summary = "Get metadata about active stream sessions",
+          .description = "This endpoint returns richer, read-only metadata about each active stream session "
+                         "(resolution, refresh rate, audio channels, the app being streamed, and whether the "
+                         "session is actively streaming) to support a 'see what a client is streaming' view. "
+                         "A visual frame/snapshot preview is intentionally not included here; see the PR notes.",
+          .response_description = {{200, {.json_schema = rfl::json::to_schema<StreamSessionMetadataResponse>()}}},
+          .handler = [this](auto req, auto socket) { endpoint_StreamSessionsMetadata(req, socket); },
+      });
+
+  state_->http.add(
       HTTPMethod::POST,
       "/api/v1/sessions/add",
       {
